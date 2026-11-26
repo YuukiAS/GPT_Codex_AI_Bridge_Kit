@@ -36,17 +36,11 @@ owner 完成闭环前声称 distribution-complete。
   `docs/design/0.11.0_final_scope_recovery_execution_plan_v0.8_2026-10-18.md`
   及其同版本 Goal/Kickoff。
 
-修改实现前先按实际 workflow inventory 检查 `automation/reviewed_handoff/`、
-`automation/agent_flow/`、各自 `tasks/*/CURRENT.json`、
-`ROLE_AUTHORITY_POLICY.md` 与自定义 schema/ownership/`next_action`。不要仅凭目录
-猜测，也不要把某一层的规则复制到另一层。
+涉及工作流状态时，按实际使用的 `automation/reviewed_handoff/`、`automation/agent_flow/` 及其任务 `CURRENT.json` 核对状态。按需查看 `ROLE_AUTHORITY_POLICY.md`、状态结构定义、执行权归属和 `next_action`。各层按自身合同处理。
 
 ## 2. Git、工作树与授权底线
 
-默认继续当前已选 branch。先检查 repo root、common-dir、branch、HEAD、origin、
-dirty ownership 和 worktree inventory。当前 `main` 的 clean fast-forward sync、
-task-owned staging、普通 commit 与已有 same-name branch 的 bounded
-`ai-bridge host publish-current-branch` 可按 Machine Policy 执行。
+默认继续当前已选分支，复用已核实的仓库身份。普通局部工作只核对目标与受影响的用户改动。涉及分支、工作树或发布时，核对相应 Git 引用、远端和改动归属。当前 `main` 的干净工作树可快进同步，任务自有文件可按机器规则暂存和提交，并通过 `ai-bridge host publish-current-branch` 发布到现有同名远端分支。提交前按机器规则检查暂存范围与内容。
 
 未经当前用户明确授权，不得：
 
@@ -180,6 +174,4 @@ locator；复杂状态机留在 docs。实现与正式 Review/Control spec 冲�
 
 必须保持现有 CLI：`ai-bridge`、`init`、`validate`、`prompt`、`where`、`host`、
 `notifier`、`overleaf`、`persistent-run`、`agent-flow`、`reviewed-handoff` 及 watcher。
-新增层不得静默改变其他层。修改前后运行对应 deterministic regression、完整测试和
-普通 CI；本地 PASS 不能冒充远端 CI。stable tag/release ref 不得移动或覆盖，未经
-正式 owner closure 不得称为 0.11.0 正式发布。
+新增层须保持其他层的合同。改动时运行覆盖受影响行为的确定性检查，需要建立基线时才先做对照。完整测试和 CI 按对应集成或发布合同执行，同一候选和适用环境已有有效证据时沿用。报告分别说明本地测试与远端 CI。保留现有稳定标签和发布引用，经过正式负责人验收后才可称为 0.11.0 正式发布。
