@@ -6,11 +6,16 @@
 
 ## 1. owner、层级与正式来源
 
-Bridge runtime、Host、Lite、Review、Control、Persistent Run、Overleaf 与
-Notifier 的实现 authority 属于本仓库。正式 distribution/version closure（包括
-移动 `release` ref）属于 `YuukiAS/AI_Skills_Collection` 的
-`ai-skills-core:bridge-kit-maintainer`；本仓库不复制 release engine，也不能在该
-owner 完成闭环前声称 distribution-complete。
+Bridge runtime、Host、Lite、Review、Control、Persistent Run、Overleaf、Notifier，
+以及 Bridge 自身的 version / distribution closure authority 都属于本仓库。维护
+Bridge source、检查正式 release identity、更新 editable installation 或推进
+`refs/heads/release` 前，先读
+[`docs/BRIDGE_KIT_MAINTENANCE.md`](docs/BRIDGE_KIT_MAINTENANCE.md)。正式分发必须同时
+证明版本、changelog、closure evidence、release ref 和运行时 identity；`main`
+更新或版本字符串单独存在都不等于 distribution-complete。
+
+其他仓库和机器继续通过 canonical `ai-bridge` 命令消费 Bridge 能力，不复制 Host
+Policy、Human Gate、plugin replay、validator、watcher 或状态机实现。
 
 能力层级固定为：
 
