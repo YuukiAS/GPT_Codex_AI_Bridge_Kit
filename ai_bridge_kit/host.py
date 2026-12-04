@@ -18,20 +18,10 @@ from . import __version__
 HOST_BEGIN_MARKER = "<!-- ai-bridge-kit:host-policy:start -->"
 HOST_END_MARKER = "<!-- ai-bridge-kit:host-policy:end -->"
 RULES_RELATIVE_PATH = Path("rules") / "ai-bridge-global.rules"
-NARRATIVE_POLICY_MARKERS = [
-    "## User-Facing Narrative Language",
-    "natural Simplified Chinese",
-    "goal-objective.md",
-    "Repository artifacts are a separate concern from interactive narrative",
-    "repository/task-specific language policy",
-]
-EXTERNAL_WAIT_POLICY_MARKERS = [
-    "## External Planner / Reviewer Waiting",
-    "MIN_EXTERNAL_GPT_WAIT = 2 hours",
-    "waiting_external_review",
-    "Stale Planner/Reviewer/Critic artifacts are not new decisions",
-    "must not consume `review_round`, `repair_round`",
-]
+AGENTS_HOST_TEMPLATES = {
+    "zh-CN": "AGENTS_HOST_POLICY.zh-CN.md",
+    "en": "AGENTS_HOST_POLICY.en.md",
+}
 REJECTED_GIT_ENV_EXACT = {
     "GIT_CONFIG",
     "GIT_CONFIG_GLOBAL",
@@ -133,9 +123,21 @@ def resolve_codex_home(explicit: Path | None = None, env: dict[str, str] | None 
     return Path.home().joinpath(".codex").resolve()
 
 
-def desired_agents_block() -> str:
-    snippet = read_text(kit_root() / "templates" / "host" / "GLOBAL_AGENTS_SNIPPET.md").strip()
-    return f"{HOST_BEGIN_MARKER}\n{snippet}\n{HOST_END_MARKER}\n"
+def desired_agents_source(language: str) -> Path:
+    try:
+        name = AGENTS_HOST_TEMPLATES[language]
+    except KeyError as exc:
+        raise ValueError(f"unsupported AGENTS host language: {language}") from exc
+    return kit_root() / "templates" / "host" / name
+
+
+def desired_agents_block(language: str = "en") -> str:
+    """Compatibility reader for the Bridge-owned source section.
+
+    Final user-level AGENTS composition belongs to AIC. The Bridge host
+    installer does not call this helper or write the returned text.
+    """
+    return read_text(desired_agents_source(language))
 
 
 def resolve_ai_bridge_executable() -> Path | None:
@@ -321,13 +323,10 @@ def create_backup(codex_home: Path, files_to_modify: list[Path]) -> Path:
 def install_host_policy(codex_home: Path) -> tuple[HostStatus, list[str]]:
     codex_home.mkdir(parents=True, exist_ok=True)
     config_path = codex_home / "config.toml"
-    agents_path = codex_home / "AGENTS.md"
     rules_path = codex_home / RULES_RELATIVE_PATH
 
     current_config = read_text(config_path) if config_path.exists() else ""
     next_config = patch_config_text(current_config)
-    current_agents = read_text(agents_path) if agents_path.exists() else None
-    next_agents = install_managed_block(current_agents, desired_agents_block())
     current_rules = read_text(rules_path) if rules_path.exists() else None
     trusted_executable = resolve_ai_bridge_executable()
     next_rules = desired_rules_text(trusted_executable)
@@ -335,8 +334,6 @@ def install_host_policy(codex_home: Path) -> tuple[HostStatus, list[str]]:
     changes: list[tuple[Path, str]] = []
     if next_config != current_config:
         changes.append((config_path, next_config))
-    if next_agents != (current_agents or ""):
-        changes.append((agents_path, next_agents))
     if next_rules != current_rules:
         changes.append((rules_path, next_rules))
 
@@ -382,34 +379,6 @@ def _state_from_checks(checks: list[ConfigCheck]) -> str:
     if "missing" in states:
         return "missing"
     return "configured"
-
-
-def _agents_state(path: Path) -> str:
-    if not path.exists():
-        return "missing"
-    current = read_text(path)
-    block = desired_agents_block()
-    if block in current:
-        return "configured"
-    if HOST_BEGIN_MARKER in current or HOST_END_MARKER in current:
-        return "drifted"
-    return "missing"
-
-
-def _narrative_language_state(path: Path) -> str:
-    if not path.exists():
-        return "missing"
-    current = read_text(path)
-    if HOST_BEGIN_MARKER not in current or HOST_END_MARKER not in current:
-        return "missing"
-    start = current.index(HOST_BEGIN_MARKER)
-    end = current.index(HOST_END_MARKER) + len(HOST_END_MARKER)
-    managed_block = current[start:end]
-    return (
-        "configured"
-        if all(marker in managed_block for marker in NARRATIVE_POLICY_MARKERS)
-        else "drifted"
-    )
 
 
 def _rules_state(path: Path, ai_bridge_executable: Path | None = None) -> str:
@@ -513,10 +482,8 @@ def inspect_host_policy(codex_home: Path, cwd: Path | None = None) -> HostStatus
     metadata_state, metadata_locations = _distribution_metadata_diagnostics()
     config_checks = _check_config(config_path)
     config_state = _state_from_checks(config_checks) if config_path.exists() else "missing"
-    agents_state = _agents_state(codex_home / "AGENTS.md")
-    narrative_language_state = _narrative_language_state(codex_home / "AGENTS.md")
     rules_state = _rules_state(codex_home / RULES_RELATIVE_PATH, trusted_executable)
-    states = {config_state, agents_state, narrative_language_state, rules_state}
+    states = {config_state, rules_state}
     if "drifted" in states:
         overall = "drifted"
     elif "missing" in states:
@@ -527,9 +494,9 @@ def inspect_host_policy(codex_home: Path, cwd: Path | None = None) -> HostStatus
         codex_home=codex_home,
         config_exists=config_path.exists(),
         config_checks=config_checks,
-        agents_state=agents_state,
-        narrative_language_state=narrative_language_state,
-        narrative_language="zh-CN",
+        agents_state="aic-composer-owned",
+        narrative_language_state="aic-composer-owned",
+        narrative_language="AIC-selected",
         artifact_language_policy="repository/task controlled",
         rules_state=rules_state,
         trusted_ai_bridge_executable=trusted_executable,
@@ -1333,7 +1300,7 @@ def format_status(status: HostStatus) -> str:
         lines.append(f"{check.key}: {actual} ({check.state})")
     lines.extend(
         [
-            f"global AGENTS managed block: {status.agents_state}",
+            f"global AGENTS ownership: {status.agents_state}",
             f"narrative_language: {status.narrative_language} ({status.narrative_language_state})",
             f"artifact_language_policy: {status.artifact_language_policy}",
             f"ai-bridge-global.rules: {status.rules_state}",

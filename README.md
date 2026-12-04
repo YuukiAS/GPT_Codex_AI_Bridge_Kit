@@ -101,7 +101,7 @@ GPT 先规划，Codex 执行，再由 GPT 独立复核
 pip install -e /path/to/GPT_Codex_AI_Bridge_Kit
 ```
 
-然后对当前 `CODEX_HOME` 安装机器级规则：
+然后对当前 `CODEX_HOME` 安装机器级配置与精确放行规则：
 
 ```bash
 ai-bridge host install
@@ -114,15 +114,22 @@ ai-bridge host validate
 
 ```text
 $CODEX_HOME/config.toml
-$CODEX_HOME/AGENTS.md
 $CODEX_HOME/rules/ai-bridge-global.rules
 ```
 
-它负责的是长期行为，例如：
+Bridge 另提供 `templates/host/AGENTS_HOST_POLICY.zh-CN.md` 和
+`templates/host/AGENTS_HOST_POLICY.en.md` 两份宿主来源段。最终用户级
+`AGENTS.md` 由 AIC 的单一离线合成入口与通用正文、本机段一起生成；
+`ai-bridge host install` 不再拼接或覆盖该文件。
+
+最终合成文件中的 AIC 通用正文负责跨仓库长期行为，例如：
 
 - 用户可见的进度、计划、测试结果和完成报告默认使用自然中文。
 - 普通局部实现由 Codex 自行判断；真正会改变架构、范围、部署、Git 分支策略或科研语义的歧义才询问用户。
 - 当前 `main` 分支上的安全 `fetch`、快进 `pull`、正常 `add/commit` 尽量减少重复授权。
+
+Bridge 宿主段只说明精确放行入口的行为边界；实际 `allow` / `prompt`
+决定仍只由 `rules/ai-bridge-global.rules` 维护。
 - 当前仓库范围的 `gh auth status --`、`gh pr list --`、`gh pr status --`、`gh issue list --`、`gh issue status --` 和 `gh run list --` 可低打扰读取；`--repo`、显示 token、任意 `gh api` 和带位置参数的查看命令仍走审批路径。
 - 常见 Slurm 只读查询如 `squeue`、`sinfo`、`sacct`、`sstat`、`sprio`、`scontrol show ...` 和 `scontrol ping` 尽量减少重复授权；资源申请、任务状态修改和调度器修改仍走审批。
 - `ps`、`tmux ls` / `tmux list-sessions` / `tmux has-session` 这类只读主机/会话检查，以及 `git fetch --all --prune` 这类已配置远端同步，尽量减少重复授权。

@@ -28,7 +28,8 @@ owner 完成闭环前声称 distribution-complete。
   `templates/persistent_run/`；
 - Overleaf：`docs/V0_6_OVERLEAF_BRIDGE_IMPLEMENTATION_SPEC.md` 与
   `templates/overleaf/`；
-- Host/Machine Policy：`templates/host/GLOBAL_AGENTS_SNIPPET.md`、
+- Host/Machine Policy：`templates/host/AGENTS_HOST_POLICY.zh-CN.md`、
+  `templates/host/AGENTS_HOST_POLICY.en.md`、
   `templates/host/rules/ai-bridge-global.rules`、
   `templates/host/CODEX_CONFIG_PROFILE.md`；
 - Lite/task：`codex/AGENTS_SNIPPET.md`、`templates/prompts/`；
@@ -63,11 +64,12 @@ locator 只兼容、不迁移。reciprocal dirty-worktree exchange 在 0.11 没�
 
 ## 3. Host 与普通执行
 
-Host 安装只管理所选 `$CODEX_HOME/config.toml`、`AGENTS.md` 与
-`rules/ai-bridge-global.rules`，非破坏式保留其他配置并创建 backup。Codex Home
-解析顺序是显式参数、`$CODEX_HOME`、`~/.codex`。目标配置及完整行为以 Host
-templates 为准；不得用 `approval_policy=never`、`danger-full-access` 或通用
-shell/Python allow 绕过审批。
+Host 安装只管理所选 `$CODEX_HOME/config.toml` 与
+`rules/ai-bridge-global.rules`，非破坏式保留其他配置并创建 backup。Bridge 提供
+中英文宿主来源段，但最终用户级 `AGENTS.md` 由 AIC 离线合成器负责；Host 安装器
+不得拼接或覆盖它。Codex Home 解析顺序是显式参数、`$CODEX_HOME`、`~/.codex`。
+目标配置及完整行为以 Host templates 为准；不得用 `approval_policy=never`、
+`danger-full-access` 或通用 shell/Python allow 绕过审批。
 
 workspace 内 build/test/lint/render/QA/deterministic scripts/task-owned output 先走
 普通 `workspace-write`。真实 private transfer、paid/external call、deployment、

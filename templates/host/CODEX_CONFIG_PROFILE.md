@@ -10,7 +10,11 @@ ai-bridge host validate
 
 ## Feature Flags
 
-The current Bridge Kit host policy manages:
+The current Bridge Kit host installer manages `config.toml` and the separate
+`rules/ai-bridge-global.rules` file. AIC owns final user-level `AGENTS.md`
+composition from the Bridge host source plus the AIC and machine sections.
+
+The managed feature values are:
 
 ```toml
 [features]

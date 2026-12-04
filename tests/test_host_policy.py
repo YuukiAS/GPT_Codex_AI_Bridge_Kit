@@ -12,17 +12,16 @@ from ai_bridge_kit import host as host_module
 from ai_bridge_kit import bridge_cli
 from ai_bridge_kit import reviewed_runner
 from ai_bridge_kit.host import (
-    EXTERNAL_WAIT_POLICY_MARKERS,
     HOST_BEGIN_MARKER,
     HOST_END_MARKER,
     HostPublishError,
-    NARRATIVE_POLICY_MARKERS,
     RULES_RELATIVE_PATH,
     _effective_execpolicy_decision,
     _execpolicy_decision,
     _canonical_repo_identity,
     config_values,
     desired_agents_block,
+    desired_agents_source,
     desired_rules_text,
     format_status,
     inspect_host_policy,
@@ -218,20 +217,29 @@ memories = false
         self.assertIn(block, updated)
         self.assertNotIn("old managed text", updated)
 
-    def test_new_install_agents_block_contains_narrative_language_policy(self) -> None:
+    def test_bilingual_host_sources_have_same_markers_and_rules_stay_separate(self) -> None:
+        zh = desired_agents_source("zh-CN").read_text(encoding="utf-8")
+        en = desired_agents_source("en").read_text(encoding="utf-8")
+        for source in (zh, en):
+            self.assertEqual(source.count(HOST_BEGIN_MARKER), 1)
+            self.assertEqual(source.count(HOST_END_MARKER), 1)
+            self.assertNotIn("prefix_rule(", source)
+        self.assertIn("prefix_rule(", desired_rules_text())
+        with self.assertRaisesRegex(ValueError, "unsupported AGENTS host language"):
+            desired_agents_source("unknown")
+
+    def test_host_install_does_not_write_final_agents(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_home = Path(tmp)
+            agents = codex_home / "AGENTS.md"
+            agents.write_text("user-owned final file\n", encoding="utf-8")
+            install_host_policy(codex_home)
+            self.assertEqual(agents.read_text(encoding="utf-8"), "user-owned final file\n")
+
         with tempfile.TemporaryDirectory() as tmp:
             codex_home = Path(tmp)
             install_host_policy(codex_home)
-            agents_text = (codex_home / "AGENTS.md").read_text(encoding="utf-8")
-
-            for marker in NARRATIVE_POLICY_MARKERS:
-                self.assertIn(marker, agents_text)
-            for marker in EXTERNAL_WAIT_POLICY_MARKERS:
-                self.assertIn(marker, agents_text)
-            self.assertIn(
-                "narrative_language: zh-CN",
-                format_status(inspect_host_policy(codex_home)),
-            )
+            self.assertFalse((codex_home / "AGENTS.md").exists())
 
     def test_rules_install_and_repeat(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -301,29 +309,16 @@ memories = false
             with self.assertRaisesRegex(HostPublishError, "DIRTY_WORKTREE"):
                 sync_current_branch(repo, expected_repo=identity, expected_branch="feature", env={"PATH": os.environ["PATH"]})
 
-    def test_existing_managed_block_updates_narrative_policy_and_preserves_user_content(self) -> None:
+    def test_existing_final_agents_is_outside_host_installer_ownership(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             codex_home = Path(tmp)
             agents_path = codex_home / "AGENTS.md"
-            agents_path.write_text(
-                "User header\n\n"
-                f"{HOST_BEGIN_MARKER}\n"
-                "# AI Bridge Kit Host Policy\n\n"
-                "## Old Policy\n\n"
-                "old\n"
-                f"{HOST_END_MARKER}\n\n"
-                "User footer\n",
-                encoding="utf-8",
-            )
+            original = "AIC-composed final file\n"
+            agents_path.write_text(original, encoding="utf-8")
 
             install_host_policy(codex_home)
-            agents_text = agents_path.read_text(encoding="utf-8")
-
-            self.assertIn("User header", agents_text)
-            self.assertIn("User footer", agents_text)
-            for marker in NARRATIVE_POLICY_MARKERS:
-                self.assertIn(marker, agents_text)
-            self.assertEqual(inspect_host_policy(codex_home).narrative_language_state, "configured")
+            self.assertEqual(agents_path.read_text(encoding="utf-8"), original)
+            self.assertEqual(inspect_host_policy(codex_home).agents_state, "aic-composer-owned")
 
     def test_status_missing_configured_drifted(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -332,7 +327,7 @@ memories = false
 
             install_host_policy(codex_home)
             self.assertEqual(inspect_host_policy(codex_home).overall_state, "configured")
-            self.assertEqual(inspect_host_policy(codex_home).narrative_language_state, "configured")
+            self.assertEqual(inspect_host_policy(codex_home).narrative_language_state, "aic-composer-owned")
 
             (codex_home / "rules" / "ai-bridge-global.rules").write_text("drift\n", encoding="utf-8")
             self.assertEqual(inspect_host_policy(codex_home).overall_state, "drifted")
@@ -343,7 +338,8 @@ memories = false
             install_host_policy(codex_home)
             status_text = format_status(inspect_host_policy(codex_home))
 
-            self.assertIn("narrative_language: zh-CN (configured)", status_text)
+            self.assertIn("global AGENTS ownership: aic-composer-owned", status_text)
+            self.assertIn("narrative_language: AIC-selected (aic-composer-owned)", status_text)
             self.assertIn("artifact_language_policy: repository/task controlled", status_text)
             self.assertIn("imported ai_bridge_kit source:", status_text)
             self.assertIn("imported ai_bridge_kit version:", status_text)
@@ -352,25 +348,17 @@ memories = false
             self.assertIn("local formal release ref:", status_text)
             self.assertIn("distribution metadata:", status_text)
 
-    def test_validate_reports_drift_when_narrative_policy_is_removed(self) -> None:
+    def test_inspection_ignores_final_agents_content_owned_by_aic(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             codex_home = Path(tmp)
             install_host_policy(codex_home)
             agents_path = codex_home / "AGENTS.md"
-            agents_path.write_text(
-                agents_path.read_text(encoding="utf-8").replace(
-                    "## User-Facing Narrative Language",
-                    "## User-Facing Language Removed",
-                ),
-                encoding="utf-8",
-            )
+            agents_path.write_text("AIC candidate outside Bridge ownership\n", encoding="utf-8")
 
-            status, lines, exit_code = validate_host_policy(codex_home)
+            status = inspect_host_policy(codex_home)
 
-            self.assertEqual(status.narrative_language_state, "drifted")
-            self.assertEqual(status.overall_state, "drifted")
-            self.assertEqual(exit_code, 1)
-            self.assertTrue(any("Host policy files are drifted" in line for line in lines))
+            self.assertEqual(status.narrative_language_state, "aic-composer-owned")
+            self.assertEqual(status.overall_state, "configured")
 
     def test_validate_with_real_codex_cli_when_available(self) -> None:
         if shutil.which("codex") is None:

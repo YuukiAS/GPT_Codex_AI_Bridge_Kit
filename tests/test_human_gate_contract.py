@@ -26,25 +26,24 @@ class HumanGateContractTests(unittest.TestCase):
             self.assertNotIn(forbidden, shipped_python)
 
     def test_default_human_only_contract_uses_existing_legal_recovery_states(self) -> None:
-        global_snippet = (REPO_ROOT / "templates/host/GLOBAL_AGENTS_SNIPPET.md").read_text(encoding="utf-8")
+        host_source = (REPO_ROOT / "templates/host/AGENTS_HOST_POLICY.en.md").read_text(encoding="utf-8")
         lite_rules = (REPO_ROOT / "templates/prompts/AGENT_RULES.md").read_text(encoding="utf-8")
-        combined = global_snippet + "\n" + lite_rules
+        combined = host_source + "\n" + lite_rules
 
         for required in [
-            "one concise plain-text question",
+            "Default-mode question card cannot carry a required `HUMAN_ONLY` gate",
             "GOAL_BLOCKED=YES",
             "GOAL_ACHIEVED=NO",
             "COMPLETE=NO",
             "READY_FOR_USER_REVIEW=NO",
             "DEPENDENT_EXECUTION_BLOCKED=YES",
-            "same Goal exactly",
             "NEEDS_HUMAN_APPROVAL",
             "AWAIT_HUMAN_DECISION",
         ]:
             self.assertIn(required, combined)
 
         self.assertIn("do not invent another runtime", lite_rules)
-        self.assertIn("do not invent a new `BLOCKED` enum, transcript", global_snippet)
+        self.assertIn("AIC owns general question, waiting, authorization, completion", host_source)
 
 
 if __name__ == "__main__":

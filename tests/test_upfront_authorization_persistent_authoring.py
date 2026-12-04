@@ -337,23 +337,18 @@ class UpfrontAuthorizationPersistentAuthoringTests(unittest.TestCase):
             ],
         )
 
-    def test_host_agents_preflight_guidance_without_execpolicy_expansion(self) -> None:
-        agents = read_repo_text("templates/host/GLOBAL_AGENTS_SNIPPET.md")
+    def test_host_source_delegates_general_authority_rules_without_execpolicy_expansion(self) -> None:
+        agents = read_repo_text("templates/host/AGENTS_HOST_POLICY.zh-CN.md")
         rules = read_repo_text("templates/host/rules/ai-bridge-global.rules")
 
         assert_contains_all(
             self,
             agents,
             [
-                "Before substantive execution",
-                "approval-sensitive effects",
-                "canonical `tmux` launch",
-                "private external transfer",
-                "paid/external API call",
-                "frozen scope evidence",
-                "not by themselves current-user-visible authorization",
-                "exact bounded authorization",
-                "A new artifact",
+                "通用的提问、等待、授权、完成与中文汇报规则由 AIC 通用正文负责",
+                "Default-mode question card 不能承担必须阻塞的 `HUMAN_ONLY` gate",
+                "AIC 的单一离线合成入口",
+                "Bridge 安装器不再拼接或覆盖最终文件",
             ],
         )
         self.assertNotIn('pattern = ["tmux", "new-session"]', rules)

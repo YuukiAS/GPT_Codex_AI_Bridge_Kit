@@ -715,7 +715,8 @@ class ReadinessTests(unittest.TestCase):
             "docs/V0_4_AGENT_FLOW_IMPLEMENTATION_SPEC.md",
             "docs/V0_6_OVERLEAF_BRIDGE_IMPLEMENTATION_SPEC.md",
             "docs/design/0.8.0_persistent_run.md",
-            "templates/host/GLOBAL_AGENTS_SNIPPET.md",
+            "templates/host/AGENTS_HOST_POLICY.zh-CN.md",
+            "templates/host/AGENTS_HOST_POLICY.en.md",
             "templates/host/rules/ai-bridge-global.rules",
         ]:
             self.assertIn(rel, text)
